@@ -8,7 +8,9 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 SCOPES = ["https://www.googleapis.com/auth/drive"]
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parent
+if PROJECT_DIR.name == "codes":
+    PROJECT_DIR = PROJECT_DIR.parent
 CREDENTIALS_FILE = PROJECT_DIR / "credentials.json"
 TOKEN_DIR = PROJECT_DIR / "storage_monitor" / "tokens"
 HISTORY_CSV = PROJECT_DIR / "data" / "storage_history.csv"
