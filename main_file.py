@@ -12,7 +12,7 @@ from storage_monitor import ACCOUNTS, check_all_accounts
 from storage_analyzer import predict_storage
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 SOURCE_ACCOUNT = "aiusecasemail@gmail.com"
