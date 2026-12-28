@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pandas as pd
 
+from drive_duplicate_report import list_drive_images
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+
+PROJECT_DIR = Path(__file__).resolve().parent
+
+if PROJECT_DIR.name == "codes":
+    PROJECT_DIR = PROJECT_DIR.parent
+
 DATA_DIR = PROJECT_DIR / "data"
-
-RANKED_PATHS = [
-    DATA_DIR / "ranked_drive_photos.csv",
-    PROJECT_DIR / "ranked_drive_photos.csv",
-]
-
 STORAGE_HISTORY_CSV = DATA_DIR / "storage_history.csv"
 
 
@@ -25,23 +25,14 @@ def _latest_storage_row(df: pd.DataFrame, account: str) -> pd.Series:
     return rows.sort_values("timestamp").iloc[-1]
 
 
-def _pick_ranked_csv() -> Path:
-    for path in RANKED_PATHS:
-        if path.is_file():
-            return path
-
-    raise FileNotFoundError(
-        "ranked_drive_photos.csv was not found in data/ or the project root."
-    )
-
-
 def _photo_date_column(df: pd.DataFrame) -> str:
     for column in ("capture_time", "photo_taken_time", "created_time"):
         if column in df.columns:
             return column
 
     raise ValueError(
-        "Ranked CSV must contain capture_time, photo_taken_time, or created_time."
+        "Drive file data must contain capture_time, "
+        "photo_taken_time, or created_time."
     )
 
 
@@ -65,12 +56,40 @@ def _ask_days_back() -> int:
         return days
 
 
+def _get_drive_files(source_account: str) -> pd.DataFrame:
+    files = list_drive_images(source_account)
+
+    if not files:
+        print(f"No Drive images found for {source_account}.")
+        return pd.DataFrame()
+
+    return pd.DataFrame(files).rename(
+        columns={
+            "id": "drive_file_id",
+            "name": "filename",
+            "size": "size_bytes",
+            "createdTime": "created_time",
+            "mimeType": "mime_type",
+            "webViewLink": "web_view_link",
+        }
+    )
+
+
 def build_move_plan(
     source_account: str,
     target_account: str,
     target_reserve_gb: float = 1.0,
 ):
-    ranked_df = pd.read_csv(_pick_ranked_csv())
+    files_df = _get_drive_files(source_account)
+
+    if files_df.empty:
+        return pd.DataFrame()
+
+    if not STORAGE_HISTORY_CSV.exists():
+        raise FileNotFoundError(
+            f"Storage history was not found: {STORAGE_HISTORY_CSV}"
+        )
+
     history_df = pd.read_csv(STORAGE_HISTORY_CSV)
 
     source = _latest_storage_row(history_df, source_account)
@@ -82,22 +101,22 @@ def build_move_plan(
     move_budget_gb = max(target_free_gb - target_reserve_gb, 0.0)
     move_budget_bytes = int(move_budget_gb * 1024**3)
 
-    date_column = _photo_date_column(ranked_df)
+    date_column = _photo_date_column(files_df)
 
-    ranked_df["photo_date"] = pd.to_datetime(
-        ranked_df[date_column],
+    files_df["photo_date"] = pd.to_datetime(
+        files_df[date_column],
         errors="coerce",
         utc=True,
     )
 
-    ranked_df["size_bytes"] = pd.to_numeric(
-        ranked_df["size_bytes"],
+    files_df["size_bytes"] = pd.to_numeric(
+        files_df["size_bytes"],
         errors="coerce",
     ).fillna(0).astype("int64")
 
-    ranked_df = ranked_df.dropna(subset=["photo_date"]).copy()
+    files_df = files_df.dropna(subset=["photo_date"]).copy()
 
-    if ranked_df.empty:
+    if files_df.empty:
         print("No files with valid dates were found.")
         return pd.DataFrame()
 
@@ -106,9 +125,9 @@ def build_move_plan(
     end_date = pd.Timestamp.now(tz="UTC")
     start_date = end_date - pd.Timedelta(days=days_back)
 
-    selected_df = ranked_df[
-        (ranked_df["photo_date"] >= start_date)
-        & (ranked_df["photo_date"] <= end_date)
+    selected_df = files_df[
+        (files_df["photo_date"] >= start_date)
+        & (files_df["photo_date"] <= end_date)
     ].copy()
 
     if selected_df.empty:
