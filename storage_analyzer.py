@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 
-HISTORY_CSV = Path(__file__).resolve().parent.parent / "data" / "storage_history.csv"
+HISTORY_CSV = Path(__file__).resolve().parent / "data" / "storage_history.csv"
 
 
 def predict_storage(account):
