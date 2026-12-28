@@ -7,7 +7,7 @@ from pathlib import Path
 from storage_monitor import get_drive_service
 
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
 
 # Drive query: normal files, images only, not trashed
